@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>简历 × JD 匹配分析</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0f0f13;
+      color: #e8e8f0;
+      min-height: 100vh;
+    }
+    header {
+      padding: 24px 32px 16px;
+      border-bottom: 1px solid #2a2a3a;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 600; }
+    header span { font-size: 1.5rem; }
+    .badge {
+      margin-left: auto;
+      font-size: 0.7rem;
+      background: #1e3a5f;
+      color: #7eb8f7;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+    main {
+      max-width: 1100px;
+      margin: 32px auto;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 700px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: #17171f;
+      border: 1px solid #2a2a3a;
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel label {
+      font-size: 0.8rem;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .panel textarea {
+      flex: 1;
+      min-height: 220px;
+      background: #0f0f13;
+      border: 1px solid #2a2a3a;
+      border-radius: 8px;
+      color: #e8e8f0;
+      font-size: 0.88rem;
+      line-height: 1.6;
+      padding: 12px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .panel textarea:focus { border-color: #4a7fc1; }
+    .config-row {
+      grid-column: 1 / -1;
+      background: #17171f;
+      border: 1px solid #2a2a3a;
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: flex-end;
+    }
+    .config-row .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      min-width: 180px;
+    }
+    .config-row label {
+      font-size: 0.78rem;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .config-row input, .config-row select {
+      background: #0f0f13;
+      border: 1px solid #2a2a3a;
+      border-radius: 8px;
+      color: #e8e8f0;
+      font-size: 0.88rem;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .config-row input:focus, .config-row select:focus { border-color: #4a7fc1; }
+    button#analyzeBtn {
+      grid-column: 1 / -1;
+      width: 100%;
+      padding: 14px;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    button#analyzeBtn:hover { background: #1d4ed8; }
+    button#analyzeBtn:active { transform: scale(0.98); }
+    button#analyzeBtn:disabled { background: #2a2a3a; color: #555; cursor: not-allowed; }
+    .result-wrap {
+      grid-column: 1 / -1;
+      background: #17171f;
+      border: 1px solid #2a2a3a;
+      border-radius: 12px;
+      padding: 24px;
+      display: none;
+    }
+    .result-wrap.visible { display: block; }
+    .result-wrap h2 { font-size: 1rem; margin-bottom: 16px; color: #7eb8f7; }
+    #output {
+      font-size: 0.9rem;
+      line-height: 1.8;
+      white-space: pre-wrap;
+      color: #d4d4dc;
+    }
+    .score-bar-wrap { margin: 16px 0 8px; }
+    .score-label { font-size: 0.8rem; color: #888; margin-bottom: 6px; }
+    .score-bar {
+      height: 8px;
+      background: #2a2a3a;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .score-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #2563eb, #38bdf8);
+      border-radius: 4px;
+      transition: width 0.8s ease;
+    }
+    .error-msg {
+      color: #f87171;
+      font-size: 0.88rem;
+      padding: 12px;
+      background: #1f1010;
+      border: 1px solid #7f1d1d;
+      border-radius: 8px;
+    }
+    .spinner {
+      display: inline-block;
+      width: 18px; height: 18px;
+      border: 2px solid #444;
+      border-top-color: #7eb8f7;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    footer {
+      text-align: center;
+      padding: 24px;
+      font-size: 0.75rem;
+      color: #444;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span>🎯</span>
+  <h1>简历 × JD 匹配分析</h1>
+  <span class="badge">AI Powered</span>
+</header>
+
+<main>
+  <div class="panel">
+    <label>职位描述 JD</label>
+    <textarea id="jd" placeholder="粘贴招聘 JD 原文..."></textarea>
+  </div>
+  <div class="panel">
+    <label>我的简历</label>
+    <textarea id="resume" placeholder="粘贴简历文字版..."></textarea>
+  </div>
+
+  <div class="config-row">
+    <div class="field">
+      <label>API Base URL</label>
+      <input id="apiBase" type="text" placeholder="https://api.openai.com/v1" />
+    </div>
+    <div class="field">
+      <label>API Key</label>
+      <input id="apiKey" type="password" placeholder="sk-..." />
+    </div>
+    <div class="field">
+      <label>模型</label>
+      <select id="model">
+        <option value="gpt-4o">gpt-4o</option>
+        <option value="gpt-4o-mini">gpt-4o-mini</option>
+        <option value="gpt-4-turbo">gpt-4-turbo</option>
+        <option value="claude-3-5-sonnet-20241022">claude-3-5-sonnet</option>
+        <option value="custom">自定义</option>
+      </select>
+    </div>
+    <div class="field" id="customModelField" style="display:none">
+      <label>自定义模型名</label>
+      <input id="customModel" type="text" placeholder="model-name" />
+    </div>
+  </div>
+
+  <button id="analyzeBtn" onclick="analyze()">开始分析</button>
+
+  <div class="result-wrap" id="resultWrap">
+    <h2>分析结果</h2>
+    <div id="output"></div>
+  </div>
+</main>
+
+<footer>API Key 仅存于浏览器本地，不上传任何服务器</footer>
+
+<script>
+  const LS = localStorage;
+  const $ = id => document.getElementById(id);
+
+  // 恢复上次配置
+  window.onload = () => {
+    const saved = JSON.parse(LS.getItem('rjm_config') || '{}');
+    if (saved.apiBase) $('apiBase').value = saved.apiBase;
+    if (saved.apiKey)  $('apiKey').value  = saved.apiKey;
+    if (saved.model)   $('model').value   = saved.model;
+    if (saved.customModel) $('customModel').value = saved.customModel;
+    toggleCustomModel();
+  };
+
+  $('model').addEventListener('change', toggleCustomModel);
+
+  function toggleCustomModel() {
+    const show = $('model').value === 'custom';
+    $('customModelField').style.display = show ? '' : 'none';
+  }
+
+  function saveConfig() {
+    LS.setItem('rjm_config', JSON.stringify({
+      apiBase:     $('apiBase').value.trim(),
+      apiKey:      $('apiKey').value.trim(),
+      model:       $('model').value,
+      customModel: $('customModel').value.trim(),
+    }));
+  }
+
+  function getModel() {
+    return $('model').value === 'custom' ? $('customModel').value.trim() : $('model').value;
+  }
+
+  async function analyze() {
+    const jd     = $('jd').value.trim();
+    const resume = $('resume').value.trim();
+    const base   = $('apiBase').value.trim().replace(/\/$/, '');
+    const key    = $('apiKey').value.trim();
+    const model  = getModel();
+
+    if (!jd || !resume) return showError('请先填写 JD 和简历');
+    if (!base || !key)  return showError('请填写 API Base URL 和 API Key');
+    if (!model)         return showError('请选择或填写模型名');
+
+    saveConfig();
+
+    const btn = $('analyzeBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>分析中...';
+
+    const wrap = $('resultWrap');
+    const out  = $('output');
+    wrap.classList.add('visible');
+    out.innerHTML = '';
+
+    const prompt = `你是一位资深 HR 和职业顾问。请对以下简历与 JD 进行专业匹配分析。
+
+## 职位描述（JD）
+${jd}
+
+## 候选人简历
+${resume}
+
+请按以下结构输出分析报告（中文）：
+
+**【匹配度评分】**
+综合匹配度：XX/100
+
+**【关键匹配项】**（列出简历中与 JD 强匹配的技能/经历，每条一行）
+
+**【差距与风险】**（列出 JD 要求但简历薄弱/缺失的地方，每条一行）
+
+**【亮点建议】**（针对这个 JD，简历哪些部分应该重点突出或改写）
+
+**【面试高频考点预测】**（基于 JD 推测面试官最可能考的 3-5 个问题）
+
+**【一句话结论】**（直接说：值不值得投，胜算大概多少）`;
+
+    try {
+      const resp = await fetch(`${base}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${key}`,
+        },
+        body: JSON.stringify({
+          model,
+          stream: true,
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.4,
+        }),
+      });
+
+      if (!resp.ok) {
+        const err = await resp.text();
+        throw new Error(`HTTP ${resp.status}: ${err}`);
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let fullText = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n').filter(l => l.startsWith('data: '));
+        for (const line of lines) {
+          const data = line.slice(6);
+          if (data === '[DONE]') continue;
+          try {
+            const json = JSON.parse(data);
+            const delta = json.choices?.[0]?.delta?.content || '';
+            fullText += delta;
+            out.textContent = fullText;
+          } catch {}
+        }
+      }
+
+      // 解析分数并显示进度条
+      const scoreMatch = fullText.match(/(\d{1,3})\/100/);
+      if (scoreMatch) {
+        const score = Math.min(100, parseInt(scoreMatch[1]));
+        const barHtml = `<div class="score-bar-wrap"><div class="score-label">综合匹配度 ${score}/100</div><div class="score-bar"><div class="score-fill" style="width:0%" id="sf"></div></div></div>`;
+        out.innerHTML = barHtml + '<br>' + out.textContent.replace(/综合匹配度.*\/100/, '');
+        setTimeout(() => { const sf = document.getElementById('sf'); if(sf) sf.style.width = score+'%'; }, 100);
+      }
+
+    } catch (e) {
+      showError(e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '重新分析';
+    }
+  }
+
+  function showError(msg) {
+    const wrap = $('resultWrap');
+    const out  = $('output');
+    wrap.classList.add('visible');
+    out.innerHTML = `<div class="error-msg">❌ ${msg}</div>`;
+    $('analyzeBtn').disabled = false;
+    $('analyzeBtn').textContent = '开始分析';
+  }
+</script>
+
+</body>
+</html>
